@@ -274,8 +274,13 @@ private func setupExtensionListener() {
                 userInfo: CFDictionary?
             ) in
 
-            let sharedURL = FileManager.default.containerURL(
-                forSecurityApplicationGroupIdentifier: "group.com.thebaselab.code")!
+            let sharedURL: URL
+            do {
+                sharedURL = try Resources.sharedLibraryDirectory()
+            } catch {
+                print("Unable to access the shared library directory: \(error)")
+                return
+            }
             let stdoutURL = sharedURL.appendingPathComponent("stdout")
 
             guard let data = try? Data(contentsOf: stdoutURL),

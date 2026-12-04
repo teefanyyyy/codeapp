@@ -74,11 +74,16 @@ class UnsafeTask<T> {
 }
 
 func refreshNodeCommands() {
-    let nodeBinPath = Resources.appGroupSharedLibrary?.appendingPathComponent("lib/bin").path
+    let nodeBinPath: String
+    do {
+        nodeBinPath = try Resources.sharedLibraryDirectory()
+            .appendingPathComponent("lib/bin").path
+    } catch {
+        print("Unable to access the shared library directory: \(error)")
+        return
+    }
 
-    if let nodeBinPath = nodeBinPath,
-        let paths = try? FileManager.default.contentsOfDirectory(atPath: nodeBinPath)
-    {
+    if let paths = try? FileManager.default.contentsOfDirectory(atPath: nodeBinPath) {
         paths.forEach { path in
             let cmd = path.replacingOccurrences(of: nodeBinPath, with: "")
             replaceCommand(cmd, "nodeg", true)
