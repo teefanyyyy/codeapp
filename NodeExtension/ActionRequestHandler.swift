@@ -49,6 +49,7 @@ class BinaryExecutor {
         args: [String],
         workingDirectory: URL,
         sharedFrameworksDirectory: URL,
+        sharedLibraryDirectory: URL,
         pythonLibraryDirectory: URL?,
         redirectStderr: Bool,
         ws: SwiftWS.WebSocket,
@@ -112,7 +113,10 @@ class BinaryExecutor {
             case "java", "javac":
                 JavaLauncher.shared.launchJava(args: args, frameworkDirectory: sharedFrameworksDirectory, currentDirectory: workingDirectory)
             case "node":
-                exitCode = NodeLauncher.shared.launchNode(args: args, environment: environment)
+                exitCode = NodeLauncher.shared.launchNode(
+                    args: args,
+                    sharedLibraryDirectory: sharedLibraryDirectory,
+                    environment: environment)
             default:
                 SystemCommandLauncher.shared.launchSystemCommand(args: args, pythonLibraryDirectoryURL: pythonLibraryDirectory)
             }
@@ -142,10 +146,18 @@ class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
         }
         
         var isStale = false
-        guard let item = context.inputItems.first as? NSExtensionItem,
-              let serverPort = item.userInfo?["port"] as? Int,
-              let frameworkDirectoryBookmarkData = item.userInfo?["frameworksDirectoryBookmark"] as? Data,
-              let frameworkDirectoryURL = try? URL(resolvingBookmarkData: frameworkDirectoryBookmarkData, bookmarkDataIsStale: &isStale)
+        guard
+            let item = context.inputItems.first as? NSExtensionItem,
+            let serverPort = item.userInfo?["port"] as? Int,
+            let frameworkDirectoryBookmarkData = item.userInfo?["frameworksDirectoryBookmark"] as? Data,
+            let frameworkDirectoryURL = try? URL(
+                resolvingBookmarkData: frameworkDirectoryBookmarkData,
+                bookmarkDataIsStale: &isStale),
+            let sharedLibraryDirectoryBookmarkData = item.userInfo?[
+                "sharedLibraryDirectoryBookmark"] as? Data,
+            let sharedLibraryDirectoryURL = try? URL(
+                resolvingBookmarkData: sharedLibraryDirectoryBookmarkData,
+                bookmarkDataIsStale: &isStale)
         else {
             context.cancelRequest(withError: AppExtensionError.missingServerConfiguration)
             return
@@ -157,7 +169,9 @@ class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
         }
         
         _ = frameworkDirectoryURL.startAccessingSecurityScopedResource()
+        _ = sharedLibraryDirectoryURL.startAccessingSecurityScopedResource()
         _ = pythonLibraryDirectoryURL?.startAccessingSecurityScopedResource()
+        Resources.configureSharedLibraryDirectory(sharedLibraryDirectoryURL)
         
         let wss = SwiftWS(port: serverPort, queue: queue)
         self.wss = wss
@@ -191,9 +205,16 @@ class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
                         workingDirectoryUrl = workingDirectoryURL
                     }
                     
-                    binaryExecutor.executeBinary(args: request.args, workingDirectory: workingDirectoryUrl, sharedFrameworksDirectory: frameworkDirectoryURL,
-                                                 pythonLibraryDirectory: pythonLibraryDirectoryURL ,redirectStderr: request.redirectStderr, ws: message.target, isLanguageService: request.isLanguageService,
-                                                 environment: request.environment ?? [:])
+                    binaryExecutor.executeBinary(
+                        args: request.args,
+                        workingDirectory: workingDirectoryUrl,
+                        sharedFrameworksDirectory: frameworkDirectoryURL,
+                        sharedLibraryDirectory: sharedLibraryDirectoryURL,
+                        pythonLibraryDirectory: pythonLibraryDirectoryURL,
+                        redirectStderr: request.redirectStderr,
+                        ws: message.target,
+                        isLanguageService: request.isLanguageService,
+                        environment: request.environment ?? [:])
                 }
             }
             
