@@ -7,19 +7,29 @@
 
 import Foundation
 
-let sharedURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.thebaselab.code")!
-
 class NodeLauncher {
     static let shared = NodeLauncher()
     
-    func launchNode(args: [String], environment: [String: String] = [:]) -> Int32 {
-        setenv("npm_config_prefix", sharedURL.appendingPathComponent("lib").path, 1)
+    func launchNode(
+        args: [String],
+        sharedLibraryDirectory: URL,
+        environment: [String: String] = [:]
+    ) -> Int32 {
+        do {
+            try FileManager.default.createDirectory(
+                at: sharedLibraryDirectory, withIntermediateDirectories: true)
+        } catch {
+            fputs("Unable to access the shared library directory: \(error)\n", stderr)
+            return 1
+        }
+
+        setenv("npm_config_prefix", sharedLibraryDirectory.appendingPathComponent("lib").path, 1)
         setenv("npm_config_cache", FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!.path, 1)
         setenv("npm_config_userconfig", FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.appendingPathComponent(".npmrc").path, 1)
-        setenv("COREPACK_HOME", sharedURL.appendingPathComponent("corepack").path, 1)
+        setenv("COREPACK_HOME", sharedLibraryDirectory.appendingPathComponent("corepack").path, 1)
         setenv("TMPDIR", FileManager.default.temporaryDirectory.path, 1)
         setenv("YARN_CACHE_FOLDER", FileManager.default.temporaryDirectory.path, 1)
-        setenv("HOME", sharedURL.path, 1)
+        setenv("HOME", sharedLibraryDirectory.path, 1)
         setenv("FORCE_COLOR", "3", 1)
         let injectionJSPath = Bundle.main.path(forResource: "injection", ofType: "js")!
         var nodeOptions = "--jitless --require \"\(injectionJSPath)\""

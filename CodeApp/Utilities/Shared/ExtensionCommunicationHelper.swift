@@ -8,48 +8,44 @@
 import Foundation
 
 class ExtensionCommunicationHelper {
-    static let containerURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.thebaselab.code")
-
     static func writeToStdin(data: String) {
-        let coordinator = NSFileCoordinator(filePresenter: nil)
-        let string = data
-
-        var error: NSError?
-        let sharedURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.thebaselab.code")!
-        coordinator.coordinate(
-            writingItemAt: sharedURL.appendingPathComponent("stdin"), options: .forReplacing,
-            error: &error,
-            byAccessor: { url in
-                try? string.write(to: url, atomically: true, encoding: .utf8)
-
-                let notificationName = CFNotificationName(
-                    "com.thebaselab.code.node.stdin" as CFString)
-                let notificationCenter = CFNotificationCenterGetDarwinNotifyCenter()
-                CFNotificationCenterPostNotification(
-                    notificationCenter, notificationName, nil, nil, false)
-            })
+        write(data: data, fileName: "stdin", notification: "com.thebaselab.code.node.stdin")
     }
 
     static func writeToStdout(data: String) {
+        write(data: data, fileName: "stdout", notification: "com.thebaselab.code.node.stdout")
+    }
+
+    private static func write(data: String, fileName: String, notification: String) {
+        let sharedURL: URL
+        do {
+            sharedURL = try Resources.sharedLibraryDirectory()
+        } catch {
+            print("Unable to access the shared library directory: \(error)")
+            return
+        }
+
         let coordinator = NSFileCoordinator(filePresenter: nil)
-        let string = data
-
-        var error: NSError?
-        let sharedURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.thebaselab.code")!
+        var coordinationError: NSError?
         coordinator.coordinate(
-            writingItemAt: sharedURL.appendingPathComponent("stdout"), options: .forReplacing,
-            error: &error,
+            writingItemAt: sharedURL.appendingPathComponent(fileName),
+            options: .forReplacing,
+            error: &coordinationError,
             byAccessor: { url in
-                try? string.write(to: url, atomically: true, encoding: .utf8)
+                do {
+                    try data.write(to: url, atomically: true, encoding: .utf8)
+                } catch {
+                    print("Unable to write extension communication data: \(error)")
+                    return
+                }
 
-                let notificationName = CFNotificationName(
-                    "com.thebaselab.code.node.stdout" as CFString)
+                let notificationName = CFNotificationName(notification as CFString)
                 let notificationCenter = CFNotificationCenterGetDarwinNotifyCenter()
                 CFNotificationCenterPostNotification(
                     notificationCenter, notificationName, nil, nil, false)
             })
+        if let coordinationError {
+            print("Unable to coordinate extension communication data: \(coordinationError)")
+        }
     }
 }

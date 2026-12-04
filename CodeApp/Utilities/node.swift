@@ -25,6 +25,15 @@ private var thread_stderr_copy: UnsafeMutablePointer<FILE>? = nil
 // Variables from `FOO=bar` script prefixes, so `node` started through ios_system (pipes, redirects) still gets them.
 private var scriptEnvironment: [String: String] = [:]
 
+private func sharedLibraryDirectoryForCommand() -> URL? {
+    do {
+        return try Resources.sharedLibraryDirectory()
+    } catch {
+        fputs("Unable to access the shared library directory: \(error)\n", thread_stderr)
+        return nil
+    }
+}
+
 func launchCommandInExtension(args: [String]?, environment: [String: String] = [:]) -> Int32 {
     guard let args else {
         return 1
@@ -81,9 +90,7 @@ public func node(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<In
 
 @_cdecl("npm")
 public func npm(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
-
-    guard let appGroupSharedLibrary = Resources.appGroupSharedLibrary else {
-        fputs("App Group is unavailable. Did you properly configure it in Xcode?\n", thread_stderr)
+    guard let sharedLibraryDirectory = sharedLibraryDirectoryForCommand() else {
         return -1
     }
 
@@ -104,7 +111,7 @@ public func npm(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<Int
         return runPackageScript(
             name: args.count > 1 ? args[1] : nil,
             extraArguments: Array(args.dropFirst(2)),
-            globalBinDirectory: appGroupSharedLibrary.appendingPathComponent("lib/bin"))
+            globalBinDirectory: sharedLibraryDirectory.appendingPathComponent("lib/bin"))
     }
 
     var packagejson = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -152,15 +159,13 @@ public func npx(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<Int
 
 @_cdecl("nodeg")
 public func nodeg(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
-
-    guard let appGroupSharedLibrary = Resources.appGroupSharedLibrary else {
-        fputs("App Group is unavailable. Did you properly configure it in Xcode?\n", thread_stderr)
+    guard let sharedLibraryDirectory = sharedLibraryDirectoryForCommand() else {
         return -1
     }
 
     var args = convertCArguments(argc: argc, argv: argv)!
 
-    let moduleURL = appGroupSharedLibrary.appendingPathComponent("lib/bin/\(args.removeFirst())")
+    let moduleURL = sharedLibraryDirectory.appendingPathComponent("lib/bin/\(args.removeFirst())")
         .resolvingSymlinksInPath()
 
     let prettierPath = moduleURL.path
