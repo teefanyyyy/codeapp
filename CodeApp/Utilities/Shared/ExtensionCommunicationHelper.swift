@@ -7,6 +7,32 @@
 
 import Foundation
 
+enum SharedLibraryDirectory {
+    private static var configuredURL: URL?
+
+    static func configure(_ url: URL) {
+        configuredURL = url
+    }
+
+    static func url() throws -> URL {
+        let fileManager = FileManager.default
+        let directory: URL
+        if let configuredURL {
+            directory = configuredURL
+        } else {
+            directory = try fileManager.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            ).appendingPathComponent("CodeApp", isDirectory: true)
+        }
+
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+}
+
 class ExtensionCommunicationHelper {
     static func writeToStdin(data: String) {
         write(data: data, fileName: "stdin", notification: "com.thebaselab.code.node.stdin")
@@ -19,7 +45,7 @@ class ExtensionCommunicationHelper {
     private static func write(data: String, fileName: String, notification: String) {
         let sharedURL: URL
         do {
-            sharedURL = try Resources.sharedLibraryDirectory()
+            sharedURL = try SharedLibraryDirectory.url()
         } catch {
             print("Unable to access the shared library directory: \(error)")
             return
