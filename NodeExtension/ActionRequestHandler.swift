@@ -171,7 +171,7 @@ class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
         _ = frameworkDirectoryURL.startAccessingSecurityScopedResource()
         _ = sharedLibraryDirectoryURL.startAccessingSecurityScopedResource()
         _ = pythonLibraryDirectoryURL?.startAccessingSecurityScopedResource()
-        Resources.configureSharedLibraryDirectory(sharedLibraryDirectoryURL)
+        SharedLibraryDirectory.configure(sharedLibraryDirectoryURL)
         
         let wss = SwiftWS(port: serverPort, queue: queue)
         self.wss = wss

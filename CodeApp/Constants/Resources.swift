@@ -8,29 +8,8 @@
 import Foundation
 
 class Resources {
-    private static var sharedLibraryDirectoryOverride: URL?
-
-    static func configureSharedLibraryDirectory(_ directory: URL) {
-        sharedLibraryDirectoryOverride = directory
-    }
-
     static func sharedLibraryDirectory() throws -> URL {
-        let fileManager = FileManager.default
-        let directory: URL
-
-        if let sharedLibraryDirectoryOverride {
-            directory = sharedLibraryDirectoryOverride
-        } else {
-            directory = try fileManager.url(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            ).appendingPathComponent("CodeApp", isDirectory: true)
-        }
-
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
+        try SharedLibraryDirectory.url()
     }
 
     static let clangLib = URL(fileURLWithPath: Bundle.main.resourcePath!).appendingPathComponent(
